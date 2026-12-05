@@ -314,9 +314,8 @@ public final class StorageClusterMod {
     }
 
     public static void enforceHolyWorldCompliance() {
-        if (holyWorldLegitMode) {
-            armorDurabilityBlinkSelfOnly = true;
-        }
+        holyWorldLegitMode = true;
+        armorDurabilityBlinkSelfOnly = true;
     }
 
     public static boolean shouldCullBlockEntity(net.minecraft.core.BlockPos pos, net.minecraft.world.phys.Vec3 camPos) {

@@ -161,7 +161,7 @@ public final class ArmorVisualsHandler {
         if (!FeatureControlClient.isActive("armorblink", StorageClusterMod.armorDurabilityBlinkEnabled) || stack == null || stack.isEmpty() || !stack.isDamageableItem() || stack.getMaxDamage() <= 0) {
             return originalColor;
         }
-        if (StorageClusterMod.armorDurabilityBlinkSelfOnly && state instanceof AvatarRenderState avatarState) {
+        if (state instanceof AvatarRenderState avatarState) {
             Minecraft mc = Minecraft.getInstance();
             if (mc != null && mc.player != null && avatarState.id != mc.player.getId()) {
                 return originalColor;

@@ -3,8 +3,12 @@
   "id": "stv0l_vizual",
   "version": "2.0.0",
   "name": "STV0l VIZUAL",
-  "description": "STV0l VIZUAL (Синий Кит): HolyWorld HUD, ивенты, помощник /ah, ИИ-помощник Холика, оптимизация FPS и визуалы.",
-  "authors": ["im_stv0l"],
+  "description": "STV0l VIZUAL 2.0 (Синий Кит): HolyWorld HUD, In-Game Feature Control API, ивенты, помощник /ah, ИИ-помощник, оптимизация FPS и визуалы.",
+  "authors": ["im_stv0l", "danosman"],
+  "contact": {
+    "homepage": "https://github.com/kolyapostnikov2005-prog/stv0l-vizual-1.21.11",
+    "sources": "https://github.com/kolyapostnikov2005-prog/stv0l-vizual-1.21.11"
+  },
   "license": "MIT",
   "icon": "assets/im_stv0l/icon.png",
   "environment": "client",

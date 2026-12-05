@@ -20,9 +20,12 @@ import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.chat.Component;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.Identifier;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * Implements HolyWorld In-Game API: Feature Control on channel {@code liteapi:feature-control}.
@@ -32,6 +35,7 @@ public final class FeatureControlClient {
     public static final Identifier CHANNEL_ID = Identifier.fromNamespaceAndPath("liteapi", "feature-control");
     public static final String CLIENT_ID = "stv0l-vizual";
     private static final long RATE_LIMIT_MS = 10_000L;
+    private static final Logger LOGGER = LoggerFactory.getLogger("stv0l_vizual");
 
     public static final List<String> ALL_FEATURES = List.of(
             "watermark",
@@ -82,7 +86,10 @@ public final class FeatureControlClient {
 
     private static final ConcurrentHashMap<String, CompletableFuture<List<String>>> PENDING = new ConcurrentHashMap<>();
     private static volatile Set<String> blockedFeatures = Collections.emptySet();
+    private static volatile List<String> rawBlocklist = List.of();
     private static volatile long lastRequestMs = 0L;
+    private static volatile boolean apiVerified = false;
+    private static volatile String statusText = "LiteAPI: \u043e\u0436\u0438\u0434\u0430\u043d\u0438\u0435 \u0441\u0435\u0440\u0432\u0435\u0440\u0430";
     private static volatile boolean registered = false;
 
     private FeatureControlClient() {
@@ -104,7 +111,8 @@ public final class FeatureControlClient {
         ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> {
             resetBlocklist();
             if (client != null && !client.isLocalServer()) {
-                client.execute(() -> sendCheckFeatures(client, true));
+                statusText = "LiteAPI: \u0437\u0430\u043f\u0440\u043e\u0441 checkFeatures...";
+                client.execute(() -> sendCheckFeatures(client, true, false));
             }
         });
 
@@ -115,31 +123,38 @@ public final class FeatureControlClient {
 
     public static void resetBlocklist() {
         blockedFeatures = Collections.emptySet();
+        rawBlocklist = List.of();
         PENDING.clear();
         lastRequestMs = 0L;
+        apiVerified = false;
+        statusText = "LiteAPI: \u043e\u0436\u0438\u0434\u0430\u043d\u0438\u0435 \u0441\u0435\u0440\u0432\u0435\u0440\u0430";
+    }
+
+    private static String normalizeId(String featureId) {
+        return featureId.trim().toLowerCase(Locale.ROOT).replace("-", "").replace("_", "");
     }
 
     public static boolean isBlocked(String featureId) {
         if (featureId == null || blockedFeatures.isEmpty()) {
             return false;
         }
-        return blockedFeatures.contains(featureId.toLowerCase(Locale.ROOT));
+        return blockedFeatures.contains(normalizeId(featureId));
     }
 
     public static boolean isActive(String featureId, boolean enabledSetting) {
         return enabledSetting && !isBlocked(featureId);
     }
 
-    public static boolean areAnyBlocked(String... featureIds) {
-        if (featureIds == null || blockedFeatures.isEmpty()) {
-            return false;
-        }
-        for (String id : featureIds) {
-            if (isBlocked(id)) {
-                return true;
-            }
-        }
-        return false;
+    public static boolean isApiVerified() {
+        return apiVerified;
+    }
+
+    public static String getBadgeText() {
+        return statusText;
+    }
+
+    public static List<String> getRawBlocklist() {
+        return rawBlocklist;
     }
 
     /**
@@ -150,16 +165,39 @@ public final class FeatureControlClient {
         if (mc == null || mc.isLocalServer() || mc.getConnection() == null) {
             return;
         }
-        sendCheckFeatures(mc, false);
+        sendCheckFeatures(mc, false, false);
     }
 
-    private static CompletableFuture<List<String>> sendCheckFeatures(Minecraft client, boolean forceIgnoreTimer) {
+    /**
+     * Triggered from the menu button to verify API connectivity & display feedback in chat/UI.
+     */
+    public static void requestManualVerify(Minecraft client) {
+        if (client == null || client.player == null || client.getConnection() == null || client.isLocalServer()) {
+            NotificationManager.push("LiteAPI", "\u0417\u0430\u0439\u0434\u0438 \u043d\u0430 \u0441\u0435\u0440\u0432\u0435\u0440 HolyWorld \u0434\u043b\u044f \u043f\u0440\u043e\u0432\u0435\u0440\u043a\u0438 API", false);
+            return;
+        }
+        long elapsed = System.currentTimeMillis() - lastRequestMs;
+        if (lastRequestMs > 0L && elapsed < RATE_LIMIT_MS) {
+            long waitSec = Math.max(1L, (RATE_LIMIT_MS - elapsed + 999L) / 1000L);
+            if (apiVerified) {
+                String msg = String.format("[STV0l LiteAPI] client=%s | ok=true | blocklist=%s (\u043f\u043e\u0432\u0442\u043e\u0440 \u0447\u0435\u0440\u0435\u0437 %d\u0441)", CLIENT_ID, rawBlocklist, waitSec);
+                client.player.displayClientMessage(Component.literal("\u00a7b" + msg), false);
+                NotificationManager.push("LiteAPI \u2713", "blocklist=" + rawBlocklist, false);
+            } else {
+                NotificationManager.push("LiteAPI", "\u041b\u0438\u043c\u0438\u0442: \u043f\u043e\u0434\u043e\u0436\u0434\u0438 " + waitSec + "\u0441", false);
+            }
+            return;
+        }
+        sendCheckFeatures(client, false, true);
+    }
+
+    private static CompletableFuture<List<String>> sendCheckFeatures(Minecraft client, boolean forceIgnoreTimer, boolean notifyInChat) {
         if (client == null || client.getConnection() == null || client.isLocalServer()) {
             return CompletableFuture.completedFuture(List.of());
         }
         long now = System.currentTimeMillis();
         if (!forceIgnoreTimer && now - lastRequestMs < RATE_LIMIT_MS) {
-            return CompletableFuture.completedFuture(List.copyOf(blockedFeatures));
+            return CompletableFuture.completedFuture(List.copyOf(rawBlocklist));
         }
         lastRequestMs = now;
 
@@ -182,16 +220,36 @@ public final class FeatureControlClient {
         PENDING.put(reqId, future);
 
         try {
+            LOGGER.info("[STV0l LiteAPI] -> {} id={} client={} features={}", CHANNEL_ID, reqId, CLIENT_ID, ALL_FEATURES.size());
             ClientPlayNetworking.send(new RawJsonPayload(envelope.toString()));
         } catch (Throwable t) {
+            LOGGER.warn("[STV0l LiteAPI] send error: {}", t.getMessage());
             PENDING.remove(reqId);
+            statusText = "LiteAPI: \u043e\u0448\u0438\u0431\u043a\u0430 \u043e\u0442\u043f\u0440\u0430\u0432\u043a\u0438";
             future.completeExceptionally(t);
             return future;
         }
 
         return future
                 .orTimeout(5, TimeUnit.SECONDS)
-                .whenComplete((res, ex) -> PENDING.remove(reqId));
+                .whenComplete((res, ex) -> {
+                    PENDING.remove(reqId);
+                    if (ex != null) {
+                        apiVerified = false;
+                        statusText = "LiteAPI: \u043d\u0435\u0442 \u043e\u0442\u0432\u0435\u0442\u0430 \u0441\u0435\u0440\u0432\u0435\u0440\u0430";
+                        LOGGER.info("[STV0l LiteAPI] no response on {} within 5s", CHANNEL_ID);
+                        if (notifyInChat && client.player != null) {
+                            client.execute(() -> client.player.displayClientMessage(
+                                    Component.literal("\u00a7e[STV0l LiteAPI] \u0421\u0435\u0440\u0432\u0435\u0440 \u043d\u0435 \u043e\u0442\u0432\u0435\u0442\u0438\u043b \u043f\u043e \u043a\u0430\u043d\u0430\u043b\u0443 liteapi:feature-control"), false));
+                        }
+                    } else if (notifyInChat && client.player != null) {
+                        client.execute(() -> {
+                            String line = String.format("\u00a7a[STV0l LiteAPI] \u2713 client=%s | ok=true | blocklist=%s", CLIENT_ID, res);
+                            client.player.displayClientMessage(Component.literal(line), false);
+                            NotificationManager.push("LiteAPI \u2713", "blocklist=" + res, false);
+                        });
+                    }
+                });
     }
 
     private static void handleIncomingJson(String rawJson, Minecraft client) {
@@ -211,6 +269,7 @@ public final class FeatureControlClient {
                         ? root.getAsJsonObject("payload") : null;
                 if (evPayload != null && evPayload.has("blocklist") && evPayload.get("blocklist").isJsonArray()) {
                     List<String> list = extractBlocklist(evPayload.getAsJsonArray("blocklist"));
+                    LOGGER.info("[STV0l LiteAPI] <- push event blocklist={}", list);
                     applyBlocklist(list, client);
                 }
                 return;
@@ -220,13 +279,15 @@ public final class FeatureControlClient {
             boolean ok = root.has("ok") && root.get("ok").isJsonPrimitive() && root.get("ok").getAsBoolean();
             if (!ok) {
                 String error = root.has("error") && !root.get("error").isJsonNull() ? root.get("error").getAsString() : "UNKNOWN";
+                LOGGER.warn("[STV0l LiteAPI] <- error={} id={}", error, id);
+                statusText = "LiteAPI: " + error;
                 if ("RATE_LIMITED".equals(error)) {
                     lastRequestMs = System.currentTimeMillis();
                 }
                 if (id != null) {
                     CompletableFuture<List<String>> f = PENDING.remove(id);
                     if (f != null) {
-                        f.complete(List.copyOf(blockedFeatures));
+                        f.complete(List.copyOf(rawBlocklist));
                     }
                 }
                 return;
@@ -238,6 +299,7 @@ public final class FeatureControlClient {
                     ? extractBlocklist(payload.getAsJsonArray("blocklist"))
                     : List.of();
 
+            LOGGER.info("[STV0l LiteAPI] <- ok=true id={} blocklist={}", id, list);
             applyBlocklist(list, client);
             if (id != null) {
                 CompletableFuture<List<String>> f = PENDING.remove(id);
@@ -245,7 +307,8 @@ public final class FeatureControlClient {
                     f.complete(list);
                 }
             }
-        } catch (Throwable ignored) {
+        } catch (Throwable t) {
+            LOGGER.warn("[STV0l LiteAPI] parse failure: {}", t.getMessage());
         }
     }
 
@@ -253,7 +316,7 @@ public final class FeatureControlClient {
         List<String> out = new ArrayList<>(arr.size());
         for (JsonElement el : arr) {
             if (el != null && el.isJsonPrimitive()) {
-                String val = el.getAsString().trim().toLowerCase(Locale.ROOT);
+                String val = el.getAsString().trim();
                 if (!val.isEmpty()) {
                     out.add(val);
                 }
@@ -263,7 +326,17 @@ public final class FeatureControlClient {
     }
 
     private static void applyBlocklist(List<String> list, Minecraft client) {
-        Set<String> next = list.isEmpty() ? Collections.emptySet() : Collections.unmodifiableSet(new HashSet<>(list));
+        rawBlocklist = List.copyOf(list);
+        apiVerified = true;
+        statusText = list.isEmpty()
+                ? "LiteAPI \u2713 (0 \u0431\u043b\u043e\u043a.)"
+                : "LiteAPI \u2713 (\u0441\u043a\u0440\u044b\u0442\u043e: " + list.size() + ")";
+
+        Set<String> normalized = new HashSet<>();
+        for (String item : list) {
+            normalized.add(normalizeId(item));
+        }
+        Set<String> next = normalized.isEmpty() ? Collections.emptySet() : Collections.unmodifiableSet(normalized);
         boolean changed = !next.equals(blockedFeatures);
         blockedFeatures = next;
         if (changed && client != null) {

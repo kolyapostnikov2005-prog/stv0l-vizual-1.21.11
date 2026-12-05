@@ -217,17 +217,7 @@ public class VisualsMenuScreen extends Screen {
             grid.toggle("combattimer", "\u0422\u0430\u0439\u043c\u0435\u0440 \u041a\u0422 (\u0431\u043e\u0439)", () -> StorageClusterMod.combatTimerEnabled, v -> StorageClusterMod.combatTimerEnabled = v);
 
             grid.gap(5);
-            grid.section("\u0411\u043e\u0439, HolyWorld (2.4) \u0438 PvP");
-            grid.toggle(null, "HolyWorld-\u0440\u0435\u0436\u0438\u043c (\u041f\u0440\u0430\u0432\u0438\u043b\u043e 2.4)", () -> StorageClusterMod.holyWorldLegitMode, v -> {
-                StorageClusterMod.holyWorldLegitMode = v;
-                StorageClusterMod.enforceHolyWorldCompliance();
-                StorageClusterMod.saveConfig();
-                if (v) {
-                    NotificationManager.push("HolyWorld 2.4", "\u0412\u0441\u0435 \u0437\u0430\u043f\u0440\u0435\u0449\u0451\u043d\u043d\u044b\u0435 \u0444\u0443\u043d\u043a\u0446\u0438\u0438 \u043e\u0442\u043a\u043b\u044e\u0447\u0435\u043d\u044b!", false);
-                }
-                this.clearWidgets();
-                this.init();
-            });
+            grid.section("\u0411\u043e\u0439, \u041f\u0440\u0438\u0446\u0435\u043b \u0438 PvP");
             grid.toggle("critindicator", "\u0418\u043d\u0434\u0438\u043a\u0430\u0442\u043e\u0440 \u043a\u0440\u0438\u0442\u0430 (\u041f\u0440\u0438\u0446\u0435\u043b)", () -> StorageClusterMod.critIndicatorEnabled, v -> StorageClusterMod.critIndicatorEnabled = v);
             grid.toggle("useprogress", "Use Progress (\u043a\u0440\u0443\u0433-\u0442\u0430\u0439\u043c\u0435\u0440)", () -> StorageClusterMod.useProgressEnabled, v -> StorageClusterMod.useProgressEnabled = v);
             grid.toggle("hidepotionparticles", "\u0423\u0431\u0440\u0430\u0442\u044c \u0441\u043f\u0438\u0440\u0430\u043b\u044c \u0437\u0435\u043b\u0438\u0439 (1-\u0435 \u043b\u0438\u0446\u043e)", () -> StorageClusterMod.hideFirstPersonPotionParticles, v -> StorageClusterMod.hideFirstPersonPotionParticles = v);
@@ -248,18 +238,10 @@ public class VisualsMenuScreen extends Screen {
 
             this.maxScroll = Math.max(0, (grid.finishY() + 4) - (this.paneY + this.paneH));
         } else if (tab == 1) { // Броня и Вид
-            grid.section("\u041a\u0430\u0441\u0442\u043e\u043c\u043d\u044b\u0435 \u0447\u0430\u0440\u044b \u0438 \u041c\u043e\u0440\u0433\u0430\u043d\u0438\u0435 \u043f\u0440\u043e\u0447\u043d\u043e\u0441\u0442\u0438");
+            grid.section("\u041a\u0430\u0441\u0442\u043e\u043c\u043d\u044b\u0435 \u0447\u0430\u0440\u044b \u0438 \u041c\u043e\u0440\u0433\u0430\u043d\u0438\u0435 \u0441\u0432\u043e\u0435\u0439 \u0431\u0440\u043e\u043d\u0438");
             grid.toggle("armorenchant", "\u041a\u0430\u0441\u0442\u043e\u043c\u043d\u044b\u0435 \u0447\u0430\u0440\u044b \u0431\u0440\u043e\u043d\u0438", () -> StorageClusterMod.customArmorEnchantEnabled, v -> StorageClusterMod.customArmorEnchantEnabled = v);
             grid.cycle("armorenchant", () -> "\u0412\u0438\u0434 \u0447\u0430\u0440: " + ArmorVisualsHandler.enchantStyleLabel(), ArmorVisualsHandler::cycleEnchantStyle);
-            grid.toggle("armorblink", "\u041c\u043e\u0440\u0433\u0430\u043d\u0438\u0435 \u0431\u0440\u043e\u043d\u0438 (% HP)", () -> StorageClusterMod.armorDurabilityBlinkEnabled, v -> StorageClusterMod.armorDurabilityBlinkEnabled = v);
-            grid.toggle("armorblink", "\u041c\u043e\u0440\u0433\u0430\u043d\u0438\u0435 \u0442\u043e\u043b\u044c\u043a\u043e \u043c\u043e\u0435\u0439 \u0431\u0440\u043e\u043d\u0438", () -> StorageClusterMod.armorDurabilityBlinkSelfOnly, v -> {
-                if (StorageClusterMod.holyWorldLegitMode && !v) {
-                    StorageClusterMod.armorDurabilityBlinkSelfOnly = true;
-                    NotificationManager.push("HolyWorld 2.4", "\u041c\u043e\u0440\u0433\u0430\u043d\u0438\u0435 \u0447\u0443\u0436\u043e\u0439 \u0431\u0440\u043e\u043d\u0438 \u0437\u0430\u043f\u0440\u0435\u0449\u0435\u043d\u043e \u043f\u043e 2.4", true);
-                    return;
-                }
-                StorageClusterMod.armorDurabilityBlinkSelfOnly = v;
-            });
+            grid.toggle("armorblink", "\u041c\u043e\u0440\u0433\u0430\u043d\u0438\u0435 \u043c\u043e\u0435\u0439 \u0431\u0440\u043e\u043d\u0438 (% HP)", () -> StorageClusterMod.armorDurabilityBlinkEnabled, v -> StorageClusterMod.armorDurabilityBlinkEnabled = v);
             grid.sliderFull("armorblink", "\u0421\u043a\u043e\u0440\u043e\u0441\u0442\u044c \u043c\u043e\u0440\u0433\u0430\u043d\u0438\u044f (<=30% \u043a\u0440\u0430\u0441\u043d / 30-60% \u043e\u0440\u0430\u043d\u0436 / >60% \u0437\u0435\u043b\u0451\u043d)", 0.5f, 2.5f, 0.1f, false,
                     () -> StorageClusterMod.armorDurabilityBlinkSpeed, v -> StorageClusterMod.armorDurabilityBlinkSpeed = v);
 
@@ -439,6 +421,14 @@ public class VisualsMenuScreen extends Screen {
             y += step;
             this.addToggle(col1, y, halfW, rowH, "\u0421\u0433\u043b\u0430\u0436\u0438\u0432\u0430\u043d\u0438\u0435 (AA)", () -> StorageClusterMod.smoothUiEnabled, v -> StorageClusterMod.smoothUiEnabled = v);
             this.addToggle(col2, y, halfW, rowH, "\u0417\u0432\u0443\u043a \u043a\u043b\u0438\u043a\u0430 \u0432 \u043c\u0435\u043d\u044e", () -> StorageClusterMod.menuSoundsEnabled, v -> StorageClusterMod.menuSoundsEnabled = v);
+            y += step + 4;
+            y = this.addSection(y, "HolyWorld In-Game API (liteapi:feature-control)");
+            this.addScroll(new CustomButton(col1, y, fullW, rowH,
+                    FontHelper.styled(FeatureControlClient.getBadgeText() + "  |  \u041f\u0440\u043e\u0432\u0435\u0440\u0438\u0442\u044c API"),
+                    b -> {
+                        FeatureControlClient.requestManualVerify(Minecraft.getInstance());
+                        b.setMessage(FontHelper.styled(FeatureControlClient.getBadgeText() + "  |  \u041f\u0440\u043e\u0432\u0435\u0440\u0438\u0442\u044c API"));
+                    }, false), y);
 
             this.maxScroll = Math.max(0, (y + step + 4) - (this.paneY + this.paneH));
         }
@@ -543,10 +533,10 @@ public class VisualsMenuScreen extends Screen {
 
         // Top Header Brand + Profile & Live FPS Chip (left of [-][+][↺])
         FontHelper.draw(guiGraphics, this.font, "STV0l VIZUAL 2.0", x + 16, y + 10, ThemeManager.accentArgb(), false);
-        String hwBadge = StorageClusterMod.holyWorldLegitMode ? "  \u2022  HW 2.4 \u2713" : "";
+        String apiBadge = "  \u2022  " + FeatureControlClient.getBadgeText();
         String activeTabTitle = dynamicTabName(StorageClusterMod.currentTab);
         if (activeTabTitle == null) activeTabTitle = TAB_NAMES[0];
-        FontHelper.draw(guiGraphics, this.font, "\u041f\u0440\u043e\u0444\u0438\u043b\u044c: " + StorageClusterMod.activeProfileName + "  \u2022  " + activeTabTitle + hwBadge, x + 16, y + 22, 0xFF94A3B8, false);
+        FontHelper.draw(guiGraphics, this.font, "\u041f\u0440\u043e\u0444\u0438\u043b\u044c: " + StorageClusterMod.activeProfileName + "  \u2022  " + activeTabTitle + apiBadge, x + 16, y + 22, 0xFF94A3B8, false);
 
         Minecraft mc = Minecraft.getInstance();
         int fps = mc != null ? mc.getFps() : 0;
