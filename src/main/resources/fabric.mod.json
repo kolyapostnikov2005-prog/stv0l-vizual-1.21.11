@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "id": "stv0l_vizual",
+  "version": "2.0.0",
+  "name": "STV0l VIZUAL",
+  "description": "STV0l VIZUAL (Синий Кит): HolyWorld HUD, ивенты, помощник /ah, ИИ-помощник Холика, оптимизация FPS и визуалы.",
+  "authors": ["im_stv0l"],
+  "license": "MIT",
+  "icon": "assets/im_stv0l/icon.png",
+  "environment": "client",
+  "entrypoints": {
+    "client": [
+      "com.example.StorageClusterClient"
+    ]
+  },
+  "mixins": [
+    "im_stv0l.mixins.json"
+  ],
+  "depends": {
+    "fabricloader": ">=0.16.0",
+    "minecraft": "~1.21.11",
+    "java": ">=21",
+    "fabric-api": "*"
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "providers": [
+    {
+      "type": "ttf",
+      "file": "storage-cluster-finder:modern.ttf",
+      "shift": [0.0, 0.5],
+      "size": 10.5,
+      "oversample": 6.0
+    }
+  ]
+}

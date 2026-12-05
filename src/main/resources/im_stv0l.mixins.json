@@ -1,0 +1,43 @@
+{
+  "required": true,
+  "package": "com.example.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "client": [
+    "ItemCooldownsMixin",
+    "ItemInHandRendererMixin",
+    "ParticleEngineMixin",
+    "EntityRendererMixin",
+    "WeatherEffectRendererMixin",
+    "LevelMixin",
+    "GameRendererMixin",
+    "ScreenEffectRendererMixin",
+    "OptionInstanceMixin",
+    "LivingEntityRendererMixin",
+    "AbstractContainerScreenMixin",
+    "AbstractContainerScreenAccessor",
+    "BossHealthOverlayAccessor",
+    "EnchantmentMixin",
+    "CameraMixin",
+    "MouseHandlerMixin",
+    "AvatarRendererMixin",
+    "CloudRendererMixin",
+    "ItemStackMixin",
+    "FramerateLimitTrackerMixin",
+    "KeyboardHandlerMixin",
+    "FogRendererMixin",
+    "BeaconRendererMixin",
+    "AbstractSignRendererMixin",
+    "ChestRendererMixin",
+    "BannerRendererMixin",
+    "SkullBlockRendererMixin",
+    "GuiMixin",
+    "SkyRendererMixin",
+    "ClientPacketListenerMixin",
+    "EquipmentLayerRendererMixin",
+    "LoadingOverlayMixin",
+    "RenderTypeAccessor"
+  ],
+  "injectors": {
+    "defaultRequire": 0
+  }
+}
