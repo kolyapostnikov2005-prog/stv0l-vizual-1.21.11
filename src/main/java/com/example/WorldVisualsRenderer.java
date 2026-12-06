@@ -165,7 +165,10 @@ public final class WorldVisualsRenderer {
     }
 
     private static void spawnHitParticles(Entity target) {
-        int count = StorageClusterMod.hitParticlesCount;
+        if (target == null) {
+            return;
+        }
+        int count = Math.max(0, Math.min(64, StorageClusterMod.hitParticlesCount));
         float speedMul = StorageClusterMod.hitParticlesSpeed;
         double cx = target.getX();
         double cy = target.getY() + (double)target.getBbHeight() * 0.55;
@@ -194,7 +197,7 @@ public final class WorldVisualsRenderer {
     }
 
     private static void tickAmbientParticles(Minecraft mc) {
-        int activeCount = Math.min(180, StorageClusterMod.worldParticlesCount);
+        int activeCount = Math.max(0, Math.min(180, StorageClusterMod.worldParticlesCount));
         double px = mc.player.getX();
         double py = mc.player.getY() + 1.2;
         double pz = mc.player.getZ();
@@ -227,10 +230,14 @@ public final class WorldVisualsRenderer {
         int baseColor;
         PoseStack poseStack = context.matrices();
         MultiBufferSource consumers = context.consumers();
-        if (poseStack == null || consumers == null) {
+        if (poseStack == null || consumers == null || outline == null || outline.pos() == null || outline.shape() == null
+                || context.worldState() == null || context.worldState().cameraRenderState == null) {
             return;
         }
         Vec3 camPos = context.worldState().cameraRenderState.pos;
+        if (camPos == null) {
+            return;
+        }
         BlockPos pos = outline.pos();
         double ox = (double)pos.getX() - camPos.x;
         double oy = (double)pos.getY() - camPos.y;
@@ -417,9 +424,9 @@ public final class WorldVisualsRenderer {
         float rot = (float)((double)now / 1000.0 * (double)StorageClusterMod.feetAuraSpeed * 1.4);
         int style = StorageClusterMod.feetAuraStyle;
         if (style == 1) {
-            WorldVisualsRenderer.drawRing(vc, mat, cx, cy, cz, radius - 0.07f, radius, 3, rot, true, 195);
-            WorldVisualsRenderer.drawRing(vc, mat, cx, cy + 0.01f, cz, radius - 0.07f, radius, 3, rot + (float)Math.PI, true, 195);
-            WorldVisualsRenderer.drawRing(vc, mat, cx, cy + 0.005f, cz, radius * 0.96f, radius * 1.02f, 28, -rot, false, 120);
+            WorldVisualsRenderer.drawRing(vc, mat, cx, cy, cz, Math.max(0.05f, radius - 0.07f), Math.max(0.08f, radius), 3, rot, true, 195);
+            WorldVisualsRenderer.drawRing(vc, mat, cx, cy + 0.01f, cz, Math.max(0.05f, radius - 0.07f), Math.max(0.08f, radius), 3, rot + (float)Math.PI, true, 195);
+            WorldVisualsRenderer.drawRing(vc, mat, cx, cy + 0.005f, cz, Math.max(0.05f, radius * 0.96f), Math.max(0.08f, radius * 1.02f), 28, -rot, false, 120);
         } else if (style == 2) {
             WorldVisualsRenderer.drawRing(vc, mat, cx, cy, cz, Math.max(0.1f, radius - 0.08f), radius, 32, rot, true, 195);
             WorldVisualsRenderer.drawRing(vc, mat, cx, cy + 0.01f, cz, Math.max(0.06f, radius * 0.62f - 0.05f), radius * 0.62f, 24, -rot * 1.5f, true, 165);
@@ -469,7 +476,7 @@ public final class WorldVisualsRenderer {
     private static void renderAmbientParticles(VertexConsumer vc, Matrix4f mat, Quaternionf camOri) {
         Vector3f right = new Vector3f(1.0f, 0.0f, 0.0f).rotate((Quaternionfc)camOri);
         Vector3f up = new Vector3f(0.0f, 1.0f, 0.0f).rotate((Quaternionfc)camOri);
-        int activeCount = Math.min(180, StorageClusterMod.worldParticlesCount);
+        int activeCount = Math.max(0, Math.min(180, StorageClusterMod.worldParticlesCount));
         int style = StorageClusterMod.worldParticlesStyle;
         float baseSize = 0.055f * StorageClusterMod.worldParticlesSize;
         for (int i = 0; i < activeCount; ++i) {

@@ -30,7 +30,9 @@ public abstract class OptionInstanceMixin<T> {
         if (mc == null || mc.options == null) {
             return;
         }
-        if (FeatureControlClient.isActive("fullbright", StorageClusterMod.fullBrightEnabled) && (Object)this == mc.options.gamma()) {
+        if (StorageClusterMod.optionsIoDepth.get() <= 0
+                && FeatureControlClient.isActive("fullbright", StorageClusterMod.fullBrightEnabled)
+                && (Object)this == mc.options.gamma()) {
             cir.setReturnValue((T)(Object)15.0);
             return;
         }

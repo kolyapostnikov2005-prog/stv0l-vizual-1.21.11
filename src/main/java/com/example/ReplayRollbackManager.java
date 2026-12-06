@@ -16,11 +16,13 @@ import java.util.Iterator;
 import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicInteger;
 import javax.imageio.IIOImage;
 import javax.imageio.ImageIO;
 import javax.imageio.ImageWriteParam;
 import javax.imageio.ImageWriter;
 import javax.imageio.stream.MemoryCacheImageOutputStream;
+import com.mojang.blaze3d.pipeline.RenderTarget;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
 import net.minecraft.client.gui.GuiGraphics;
@@ -45,6 +47,8 @@ public final class ReplayRollbackManager {
     private static long recordStopAtMs = 0L;
     private static long nextFrameCaptureMs = 0L;
     private static volatile boolean frameInFlight = false;
+    private static volatile long frameInFlightSinceMs = 0L;
+    private static final AtomicInteger QUEUED_ENCODE_FRAMES = new AtomicInteger(0);
     private static volatile String statusText = "\u041e\u0436\u0438\u0434\u0430\u043d\u0438\u0435";
     private static volatile AviMjpegSession activeSession = null;
 
@@ -95,11 +99,20 @@ public final class ReplayRollbackManager {
             if (recording) {
                 stopRecording(false);
             }
+            frameInFlight = false;
             return;
         }
+        boolean canCaptureWindow = isCaptureReady(mc);
         long now = System.currentTimeMillis();
         if (!recording) {
             if (!StorageClusterMod.replayEnabled) {
+                return;
+            }
+            if (!canCaptureWindow || mc.isPaused()) {
+                // Keep idle/minimized AFK time from triggering immediate capture cycles
+                if (lastAutoCycleMs > 0L) {
+                    lastAutoCycleMs += 50L;
+                }
                 return;
             }
             if (lastAutoCycleMs == 0L) {
@@ -119,11 +132,30 @@ public final class ReplayRollbackManager {
             return;
         }
 
-        if (!frameInFlight && now >= nextFrameCaptureMs) {
+        if (!canCaptureWindow) {
+            return;
+        }
+
+        if (frameInFlight && now - frameInFlightSinceMs > 3000L) {
+            frameInFlight = false;
+        }
+
+        if (!frameInFlight && QUEUED_ENCODE_FRAMES.get() < 4 && now >= nextFrameCaptureMs) {
             int fps = Math.max(8, Math.min(20, StorageClusterMod.replayFps));
             nextFrameCaptureMs = now + (1000L / fps);
             captureAsyncFrame(mc);
         }
+    }
+
+    private static boolean isCaptureReady(Minecraft mc) {
+        if (!mc.isWindowActive() || mc.getWindow() == null || mc.getOverlay() != null) {
+            return false;
+        }
+        if (mc.getWindow().getWidth() <= 0 || mc.getWindow().getHeight() <= 0) {
+            return false;
+        }
+        RenderTarget target = mc.getMainRenderTarget();
+        return target != null && target.width > 0 && target.height > 0 && target.getColorTexture() != null;
     }
 
     public static void renderHudBadge(GuiGraphics g, Minecraft mc) {
@@ -170,6 +202,7 @@ public final class ReplayRollbackManager {
 
     private static void stopRecording(boolean notify) {
         recording = false;
+        frameInFlight = false;
         AviMjpegSession closing = activeSession;
         activeSession = null;
         lastAutoCycleMs = System.currentTimeMillis();
@@ -186,14 +219,26 @@ public final class ReplayRollbackManager {
         }
     }
 
+    private static int chooseSafeDownscale(int width, int height, int requested) {
+        int clamped = Math.max(1, Math.min(4, requested));
+        for (int d = clamped; d >= 1; d--) {
+            if (width % d == 0 && height % d == 0) {
+                return d;
+            }
+        }
+        return 1;
+    }
+
     private static void captureAsyncFrame(Minecraft mc) {
-        if (mc.getMainRenderTarget() == null) {
+        RenderTarget target = mc.getMainRenderTarget();
+        if (target == null || target.width <= 0 || target.height <= 0 || target.getColorTexture() == null) {
             return;
         }
+        int downscale = chooseSafeDownscale(target.width, target.height, Math.max(2, Math.min(4, StorageClusterMod.replayDownscale)));
         frameInFlight = true;
-        int downscale = Math.max(2, Math.min(4, StorageClusterMod.replayDownscale));
+        frameInFlightSinceMs = System.currentTimeMillis();
         try {
-            Screenshot.takeScreenshot(mc.getMainRenderTarget(), downscale, img -> {
+            Screenshot.takeScreenshot(target, downscale, img -> {
                 frameInFlight = false;
                 AviMjpegSession session = activeSession;
                 if (session == null || !recording || img == null) {
@@ -202,15 +247,31 @@ public final class ReplayRollbackManager {
                     }
                     return;
                 }
+                if (QUEUED_ENCODE_FRAMES.get() >= 4) {
+                    img.close();
+                    return;
+                }
                 int w = img.getWidth();
                 int h = img.getHeight();
                 int[] pixels;
                 try {
                     pixels = img.getPixels();
+                } catch (Throwable ignored) {
+                    return;
                 } finally {
                     img.close();
                 }
-                ENCODE_EXECUTOR.execute(() -> session.writeFrame(w, h, pixels));
+                if (w <= 0 || h <= 0 || pixels == null) {
+                    return;
+                }
+                QUEUED_ENCODE_FRAMES.incrementAndGet();
+                ENCODE_EXECUTOR.execute(() -> {
+                    try {
+                        session.writeFrame(w, h, pixels);
+                    } finally {
+                        QUEUED_ENCODE_FRAMES.decrementAndGet();
+                    }
+                });
             });
         } catch (Throwable t) {
             frameInFlight = false;
@@ -263,7 +324,7 @@ public final class ReplayRollbackManager {
             this.fps = fps;
         }
 
-        void open() throws IOException {
+        synchronized void open() throws IOException {
             raf = new RandomAccessFile(file.toFile(), "rw");
             raf.setLength(0L);
             Iterator<ImageWriter> writers = ImageIO.getImageWritersByFormatName("jpg");
@@ -277,7 +338,7 @@ public final class ReplayRollbackManager {
             }
         }
 
-        void writeFrame(int w, int h, int[] argb) {
+        synchronized void writeFrame(int w, int h, int[] argb) {
             if (raf == null || jpegWriter == null || w <= 0 || h <= 0 || argb == null) {
                 return;
             }
@@ -288,7 +349,7 @@ public final class ReplayRollbackManager {
                     writeHeaders(w, h);
                     reusableImg = new BufferedImage(w, h, BufferedImage.TYPE_INT_RGB);
                 }
-                if (w != width || h != height) {
+                if (w != width || h != height || argb.length < w * h) {
                     return;
                 }
                 reusableImg.setRGB(0, 0, w, h, argb, 0, w);
@@ -309,11 +370,11 @@ public final class ReplayRollbackManager {
                 chunkOffsets.add(offsetFromMovi);
                 chunkSizes.add(jpg.length);
                 frameCount++;
-            } catch (IOException ignored) {
+            } catch (Throwable ignored) {
             }
         }
 
-        void close() {
+        synchronized void close() {
             if (raf == null) {
                 return;
             }

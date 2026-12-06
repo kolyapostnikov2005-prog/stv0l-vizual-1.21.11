@@ -12,6 +12,8 @@
     "GameRendererMixin",
     "ScreenEffectRendererMixin",
     "OptionInstanceMixin",
+    "OptionsMixin",
+    "MultiPlayerGameModeMixin",
     "LivingEntityRendererMixin",
     "AbstractContainerScreenMixin",
     "AbstractContainerScreenAccessor",

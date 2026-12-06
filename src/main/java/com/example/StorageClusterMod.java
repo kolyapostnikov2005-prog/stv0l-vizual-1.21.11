@@ -259,6 +259,7 @@ public final class StorageClusterMod {
     public static String activeProfileName = "default";
     public static final Set<String> teammateNames = new LinkedHashSet<String>();
     public static int currentTab = 0;
+    public static final ThreadLocal<Integer> optionsIoDepth = ThreadLocal.withInitial(() -> 0);
     private static final Path CONFIG_PATH = FabricLoader.getInstance().getConfigDir().resolve("stv0l_vizual.properties");
 
     private StorageClusterMod() {
